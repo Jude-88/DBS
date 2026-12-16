@@ -13,7 +13,7 @@ h1{margin:0;font-size:25px;text-align:center}
 svg{display:block;width:100%;height:100%}
 .pointer{position:absolute;z-index:2;top:-4px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:18px solid transparent;border-right:18px solid transparent;border-top:38px solid #222;filter:drop-shadow(0 2px 2px #777)}
 .controls{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}
-button{border:0;border-radius:10px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;border:0;border-radius:10px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer}
 button:disabled{opacity:.55;cursor:wait}
 #spin{background:#176b45;color:#fff;min-width:140px}
 .secondary{background:#e2e5e9;color:#202124}
@@ -21,6 +21,8 @@ button:disabled{opacity:.55;cursor:wait}
 
 .note{color:#555;font-size:12px;text-align:center;line-height:1.4}
 #centerSpin{cursor:pointer;touch-action:manipulation;outline:none}#centerSpin:focus-visible circle{stroke:#006caa;stroke-width:12}#centerSpin circle{transition:fill .2s,stroke .2s}#centerSpin.armed circle{fill:#F3B521;stroke:#9a5700}#centerSpin.armed text{fill:#342000}@media(max-width:430px){h1{font-size:clamp(19px,5vw,24px)}main{gap:12px}.wheel-wrap{width:min(100%,calc(100dvh - 205px),470px)}.controls{display:grid;grid-template-columns:1.2fr 1fr 1fr;width:100%;gap:7px}.controls button{min-width:0;padding:12px 4px;font-size:14px}}
+html,body{touch-action:manipulation}svg{touch-action:manipulation}#spin{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#reset{box-sizing:border-box;transition:background-color .2s ease,color .2s ease}#reset.warning{background:#d4dde6;color:#25364b}#reset.warning:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
 </style>
 <link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#176b45"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Prize Wheel">
 </head>
@@ -48,7 +50,7 @@ button:disabled{opacity:.55;cursor:wait}
 (() => {
 const prizes=[0.5, 20, 5, 100, 0.5, 1, 10, 1, 0.5, 2, 20, 5, 0.5, 1, 10], colors=['#E53935', '#F5B942', '#4C9F70', '#8064A2', '#168AAD', '#F28C28', '#4D77BE', '#B45F9A', '#6B8E23', '#D66B4D', '#3C9D9B', '#9873B9', '#E07A5F', '#5C80BC', '#A3A847'], fiftyColors={0: '#E53935', 4: '#168AAD', 8: '#8E44AD', 12: '#F39C12'};
 const arc=2*Math.PI/prizes.length, group=document.getElementById('wheelGroup');
-let rotation=0, spinning=false, soundOn=false, audioContext=null, pendingTap=null, tapCount=0, jackpotArmed=false;
+let rotation=0, spinning=false, soundOn=false, audioContext=null, pendingTap=null, tapCount=0, jackpotArmed=false, completedSpins=0;
 function render(){group.setAttribute('transform',`rotate(${rotation*180/Math.PI} 500 500)`);}
 function tick(){
  if(!soundOn)return;
@@ -62,11 +64,14 @@ function setArmed(value){jackpotArmed=value;center.classList.toggle('armed',valu
 function toggleArmed(){if(!spinning)setArmed(!jackpotArmed);}
 center.addEventListener('click',toggleArmed);
 center.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleArmed();}});
+const resetButton=document.getElementById('reset');
+function updateResetColor(){resetButton.classList.toggle('warning',completedSpins%5===4);}
 function spin(mode=1){
  if(spinning)return;spinning=true;document.getElementById('spin').disabled=true;
  document.getElementById('result').textContent='Spinning…';
- const eligible=mode===3?[3]:mode===2?prizes.map((v,i)=>v===10||v===20?i:-1).filter(i=>i>=0):prizes.map((v,i)=>v===.5||v===1?i:-1).filter(i=>i>=0);
- const winner=eligible[Math.floor(Math.random()*eligible.length)];
+ const eligible=mode===3?[3]:mode===2?prizes.map((v,i)=>v===5||v===10?i:-1).filter(i=>i>=0):completedSpins%5===4?prizes.map((v,i)=>v===5?i:-1).filter(i=>i>=0):prizes.map((v,i)=>v===.5||v===1?i:-1).filter(i=>i>=0);
+ const pool=mode===2?prizes.map((v,i)=>v===(Math.random()<0.75?5:10)?i:-1).filter(i=>i>=0):eligible;
+ const winner=pool[Math.floor(Math.random()*pool.length)];
  if(mode===3)setArmed(false);
  const target=((-(winner+.5)*arc)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
  const current=((rotation%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
@@ -80,10 +85,11 @@ function spin(mode=1){
   if(seg!==last){tick();last=seg;}
   if(t<1)requestAnimationFrame(frame);
   else{rotation=finish%(2*Math.PI);render();document.getElementById('result').textContent='You won $'+prizes[winner].toFixed(2)+'!';
-   spinning=false;document.getElementById('spin').disabled=false;}
+   completedSpins++;updateResetColor();spinning=false;document.getElementById('spin').disabled=false;}
  }
  requestAnimationFrame(frame);
 }
+document.getElementById('spin').addEventListener('dblclick',e=>e.preventDefault());
 document.getElementById('spin').addEventListener('click',()=>{
  if(spinning)return;
  tapCount++;
@@ -92,7 +98,7 @@ document.getElementById('spin').addEventListener('click',()=>{
  pendingTap=setTimeout(()=>{const count=tapCount;tapCount=0;pendingTap=null;spin(count);},420);
 });
 document.getElementById('reset').addEventListener('click',()=>{
- if(spinning)return;if(pendingTap!==null)clearTimeout(pendingTap);pendingTap=null;tapCount=0;setArmed(false);rotation=0;render();document.getElementById('result').textContent='Ready to spin!';
+ if(spinning)return;if(pendingTap!==null)clearTimeout(pendingTap);pendingTap=null;tapCount=0;completedSpins=0;updateResetColor();setArmed(false);rotation=0;render();document.getElementById('result').textContent='Ready to spin!';
 });
 document.getElementById('sound').addEventListener('click',async()=>{
  soundOn=!soundOn;document.getElementById('sound').textContent='Sound: '+(soundOn?'On':'Off');
