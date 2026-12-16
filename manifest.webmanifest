@@ -1,9 +1,1 @@
-{
-  "name": "DeSouza, Batino, and Seow Prize Wheel",
-  "short_name": "Prize Wheel",
-  "start_url": "./index.html",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#f4f5f7",
-  "theme_color": "#176b45"
-}
+{"name": "DeSouza, Batino, and Seow Prize Wheel", "short_name": "Prize Wheel", "start_url": "./index.html", "scope": "./", "display": "standalone", "background_color": "#f4f5f7", "theme_color": "#176b45"}
